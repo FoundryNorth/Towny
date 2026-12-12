@@ -1,0 +1,85 @@
+name: Sync Towny upstream
+on:  # yamllint disable-line rule:truthy
+    schedule:
+        - cron: '23 9 * * *'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: towny-upstream-sync
+    cancel-in-progress: false
+
+jobs:
+    build:
+        if: github.repository == 'FoundryNorth/Towny' && github.ref == 'refs/heads/master'
+        runs-on: ubuntu-latest
+        outputs:
+            upstream: ${{ steps.merge.outputs.upstream }}
+            tree: ${{ steps.merge.outputs.tree }}
+            changed: ${{ steps.merge.outputs.changed }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            - name: Merge upstream into the scheduled revision
+              id: merge
+              shell: bash
+              run: |
+                  git fetch --no-tags https://github.com/TownyAdvanced/Towny.git refs/heads/master
+                  upstream=$(git rev-parse FETCH_HEAD)
+                  echo "upstream=$upstream" >> "$GITHUB_OUTPUT"
+                  if ! git merge-base --is-ancestor "$upstream" HEAD; then
+                      git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' merge --no-edit "$upstream"
+                      echo "changed=true" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "Upstream is already merged."
+                  fi
+                  echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+            - name: Set up Java
+              uses: actions/setup-java@v6
+              with:
+                  distribution: temurin
+                  java-version: '25'
+                  cache: maven
+            - name: Build and test
+              run: mvn -B package -P test
+            - name: Upload the tested Towny JAR
+              uses: actions/upload-artifact@v7
+              with:
+                  name: towny-upstream-sync
+                  if-no-files-found: error
+                  path: |
+                      Towny/target/towny-*.jar
+                      !Towny/target/towny-*-*.jar
+
+    publish:
+        needs: build
+        if: needs.build.outputs.changed == 'true'
+        permissions:
+            contents: write
+        runs-on: ubuntu-latest
+        env:
+            UPSTREAM: ${{ needs.build.outputs.upstream }}
+            TESTED_TREE: ${{ needs.build.outputs.tree }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: refs/heads/master
+                  fetch-depth: 0
+            - name: Push the tested merge
+              shell: bash
+              run: |
+                  if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+                      echo "::error::Fork master moved during the build. Run upstream sync again."
+                      exit 1
+                  fi
+                  git fetch --no-tags https://github.com/TownyAdvanced/Towny.git "$UPSTREAM"
+                  git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' merge --no-edit "$UPSTREAM"
+                  if [ "$(git rev-parse 'HEAD^{tree}')" != "$TESTED_TREE" ]; then
+                      echo "::error::The merge tree differs from the tested build."
+                      exit 1
+                  fi
+                  git push origin HEAD:refs/heads/master
