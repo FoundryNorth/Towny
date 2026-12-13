@@ -1973,6 +1973,10 @@ public class TownySettings {
 			return itemUseMaterials.contains(material);
 	}
 	
+	public static boolean protectContainersFromExplosions() {
+		return getBoolean(ConfigNodes.PROT_PROTECT_CONTAINERS_FROM_EXPLOSIONS);
+	}
+
 	public static List<String> getFireSpreadBypassMaterials() {
 		
 		return getStrArr(ConfigNodes.PROT_FIRE_SPREAD_BYPASS);
