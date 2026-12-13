@@ -2004,6 +2004,12 @@ public enum ConfigNodes {
 			"#       to protect HORSES, DONKEYS, MULES, PIGS, STRIDERS (This is not recommended, unless you want players to not be able to",
 			"#       re-mount their animals in towns they cannot switch in.)",
 			"# A full list of proper names can be found here https://jd.papermc.io/paper/org/bukkit/Material.html "),
+	PROT_PROTECT_CONTAINERS_FROM_EXPLOSIONS(
+			"protection.protect_containers_from_explosions",
+			"true",
+			"",
+			"# Keep inventory blocks such as chests, hoppers and shulker boxes intact during explosions.",
+			"# Applies in towns and wilderness in all Towny-enabled worlds, even when explosion regeneration is off."),
 	PROT_FIRE_SPREAD_BYPASS(
 			"protection.fire_spread_bypass_materials",
 			"NETHERRACK,SOUL_SAND,SOUL_SOIL",

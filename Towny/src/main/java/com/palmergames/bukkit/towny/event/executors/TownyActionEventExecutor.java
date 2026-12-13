@@ -15,7 +15,10 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
+import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.inventory.BlockInventoryHolder;
 
 import com.palmergames.bukkit.towny.TownyAPI;
 import com.palmergames.bukkit.towny.TownyMessaging;
@@ -359,6 +362,12 @@ public class TownyActionEventExecutor {
 		 */
 		if (event.isChanged())
 			filteredBlocks = event.getBlockList();
+
+		// Apply this after event overrides, before either listener schedules regeneration.
+		// With snapshots disabled, clearing an inventory would also empty the saved state.
+		if ((bukkitExplodeEvent instanceof EntityExplodeEvent || bukkitExplodeEvent instanceof BlockExplodeEvent)
+				&& TownySettings.protectContainersFromExplosions())
+			filteredBlocks.removeIf(block -> block.getState(false) instanceof BlockInventoryHolder);
 
 		return filteredBlocks;
 	}
